@@ -7,6 +7,7 @@ import view.DonationView;
 import strategy.*;
 import observer.*;
 import decorator.*;
+import command.*;
 
 import repository.DonorRepository;
 import repository.DonationRepository;
@@ -52,13 +53,23 @@ public class DonationController {
             throw new IllegalArgumentException("Monetary donations must be greater than zero.");
         }
 
-        return donationRepository.addDonation(
-                donor, amount, type, method,
-                itemName, quantity,
-                paymentEmail, paymentReference,
-                bankName, checkNumber, accountHolder,
+        DonationCommand<Donation> command = new AddDonationCommand(
+                donationRepository,
+                donor,
+                amount,
+                type,
+                method,
+                itemName,
+                quantity,
+                paymentEmail,
+                paymentReference,
+                bankName,
+                checkNumber,
+                accountHolder,
                 taxInfoSelected
         );
+
+        return command.execute();
     }
 
     public ArrayList<Donor> getDonors() {
@@ -110,21 +121,21 @@ public class DonationController {
     }
 
     private DonationStrategy createStrategy(DonationView view, String method) {
+
         switch (method) {
             case "Online":
 
                 validatePaymentEmail(view.getPaymentEmail());
 
                 if (!view.getPaymentReference().matches("[A-Za-z0-9_-]{3,50}")) {
-
                     throw new IllegalArgumentException("Enter a valid payment reference.");
                 }
 
                 return new OnlineDonation(view.getPaymentEmail(), view.getPaymentReference());
 
             case "Check":
-                if (view.getBankName().isBlank() || view.getBankName().length() > 100) {
 
+                if (view.getBankName().isBlank() || view.getBankName().length() > 100) {
                     throw new IllegalArgumentException("Enter a valid bank name.");
                 }
 
@@ -134,7 +145,11 @@ public class DonationController {
 
                 validateAccountHolder(view.getAccountHolder());
 
-                return new CheckDonation(view.getBankName(), view.getCheckNumber(), view.getAccountHolder());
+                return new CheckDonation(
+                        view.getBankName(),
+                        view.getCheckNumber(),
+                        view.getAccountHolder()
+                );
 
             case "In-Kind":
 
@@ -167,7 +182,6 @@ public class DonationController {
 
     public void connectView(DonationView view) {
 
-        // Load registered donors and saved donations
         view.loadDonors(getDonors());
         refreshDonationTable(view);
 
@@ -179,14 +193,12 @@ public class DonationController {
                     throw new IllegalArgumentException("You are editing a donation. Use Save Changes instead.");
                 }
 
-                // Retrieve the selected registered donor
                 Donor selectedDonor = view.getSelectedDonor();
 
                 if (selectedDonor == null) {
                     throw new IllegalArgumentException("Please select a registered donor.");
                 }
 
-                // Retrieve the latest donor information from the database
                 Donor donor = donorRepository.findDonorById(selectedDonor.getId());
 
                 if (donor == null) {
@@ -230,10 +242,14 @@ public class DonationController {
                     quantity = Integer.parseInt(view.getQuantity());
                 }
 
-                // Save the donation
+                // Command Pattern
                 Donation newDonation = addDonation(
-                        donor, amount, type, method,
-                        itemName, quantity,
+                        donor,
+                        amount,
+                        type,
+                        method,
+                        itemName,
+                        quantity,
                         view.getPaymentEmail(),
                         view.getPaymentReference(),
                         view.getBankName(),
@@ -246,14 +262,12 @@ public class DonationController {
                 EventManager manager = new EventManager("donation");
 
                 manager.subscribe("donation", new EmailNotificationListener(email));
-
                 manager.subscribe("donation", new LogNotificationListener("DonationLog"));
 
                 String description = method.equals("In-Kind")
                         ? name + " donated " + quantity + " x " + itemName + "."
                         : name + " donated " + amount + " EGP.";
 
-                // Notification failure must not affect a saved donation
                 try {
                     manager.notify("donation", description);
 
@@ -270,7 +284,6 @@ public class DonationController {
                     receipt = new TaxInfoDecorator(receipt);
                 }
 
-                // Update the donation table
                 view.addDonationToTable(
                         newDonation.getDonor().getId(),
                         newDonation.getDonationId(),
@@ -311,8 +324,7 @@ public class DonationController {
 
             try {
 
-                Donation donation =
-                        donationRepository.findDonationById(donationId);
+                Donation donation = donationRepository.findDonationById(donationId);
 
                 if (donation != null) {
                     view.loadDonation(donation);
@@ -347,10 +359,19 @@ public class DonationController {
                     throw new IllegalArgumentException("Donation could not be found.");
                 }
 
-                // Preserve the original donor
-                Donation updatedDonation = createDonationFromView(view, donationId, original.getDonor());
+                Donation updatedDonation = createDonationFromView(
+                        view,
+                        donationId,
+                        original.getDonor()
+                );
 
-                boolean updated = donationRepository.updateDonation(updatedDonation);
+                // Command Pattern
+                DonationCommand<Boolean> command = new UpdateDonationCommand(
+                        donationRepository,
+                        updatedDonation
+                );
+
+                boolean updated = command.execute();
 
                 if (!updated) {
                     throw new IllegalStateException("Could not update donation.");
@@ -359,8 +380,7 @@ public class DonationController {
                 refreshDonationTable(view);
                 view.clearFields();
 
-                JOptionPane.showMessageDialog(view, "Donation updated successfully!"
-                );
+                JOptionPane.showMessageDialog(view, "Donation updated successfully!");
 
             } catch (RuntimeException ex) {
 
@@ -401,7 +421,13 @@ public class DonationController {
                     throw new IllegalArgumentException("Donation could not be found.");
                 }
 
-                boolean deleted = donationRepository.deleteDonation(donationId);
+                // Command Pattern
+                DonationCommand<Boolean> command = new DeleteDonationCommand(
+                        donationRepository,
+                        donationId
+                );
+
+                boolean deleted = command.execute();
 
                 if (!deleted) {
                     throw new IllegalStateException("Could not delete donation.");
@@ -410,8 +436,7 @@ public class DonationController {
                 refreshDonationTable(view);
                 view.clearFields();
 
-                JOptionPane.showMessageDialog(view, "Donation deleted successfully!"
-                );
+                JOptionPane.showMessageDialog(view, "Donation deleted successfully!");
 
             } catch (RuntimeException ex) {
 
@@ -517,7 +542,6 @@ public class DonationController {
         }
 
         if ((method.equals("Online") || method.equals("Check")) && !type.equalsIgnoreCase("Money")) {
-
             throw new IllegalArgumentException("Monetary donations must use the Money type.");
         }
 
@@ -541,19 +565,29 @@ public class DonationController {
 
             case "Online":
 
-                donation.setOnlineDetails(view.getPaymentEmail(), view.getPaymentReference());
+                donation.setOnlineDetails(
+                        view.getPaymentEmail(),
+                        view.getPaymentReference()
+                );
 
                 break;
 
             case "Check":
 
-                donation.setCheckDetails(view.getBankName(), view.getCheckNumber(), view.getAccountHolder());
+                donation.setCheckDetails(
+                        view.getBankName(),
+                        view.getCheckNumber(),
+                        view.getAccountHolder()
+                );
 
                 break;
 
             case "In-Kind":
 
-                donation.setInKindDetails(view.getItemName(), Integer.parseInt(view.getQuantity()));
+                donation.setInKindDetails(
+                        view.getItemName(),
+                        Integer.parseInt(view.getQuantity())
+                );
 
                 break;
         }
