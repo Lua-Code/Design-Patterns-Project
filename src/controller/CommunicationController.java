@@ -1,12 +1,15 @@
+
 package controller;
 
-import model.NotificationRecord;
-import repository.NotificationRepository;
-import view.CommunicationView;
-
+import adapter.NotificationAdapter;
+import factory.Notification;
 import factory.NotificationFactory;
 import factory.EmailNotificationFactory;
 import factory.SMSNotificationFactory;
+import model.NotificationRecord;
+import observer.EventManager;
+import repository.NotificationRepository;
+import view.CommunicationView;
 
 import javax.swing.*;
 import java.util.ArrayList;
@@ -40,7 +43,13 @@ public class CommunicationController {
         view.clearTable();
 
         for (NotificationRecord record : getNotifications()) {
-            view.addNotificationToTable(record.getMethod(), record.getRecipient(), record.getMessage(), record.getStatus(), record.getDateTime());
+            view.addNotificationToTable(
+                    record.getMethod(),
+                    record.getRecipient(),
+                    record.getMessage(),
+                    record.getStatus(),
+                    record.getDateTime()
+            );
         }
     }
 
@@ -62,7 +71,6 @@ public class CommunicationController {
                     throw new IllegalArgumentException("Message cannot exceed 1000 characters.");
                 }
 
-                // Factory Method Pattern
                 NotificationFactory factory;
 
                 if ("Email".equals(method)) {
@@ -77,20 +85,40 @@ public class CommunicationController {
                     throw new IllegalArgumentException("Invalid notification method.");
                 }
 
-                NotificationRecord newRecord = new NotificationRecord(method, recipient, message, "Simulated");
+                NotificationRecord newRecord =
+                        new NotificationRecord(method, recipient, message, "Simulated");
 
                 notificationRepository.addNotification(newRecord);
 
-                factory.sendNotification(recipient, message);
+                Notification notification = factory.createNotification();
+
+                EventManager eventManager = new EventManager("communication");
+
+                eventManager.subscribe(
+                        "communication",
+                        new NotificationAdapter(notification, recipient)
+                );
+
+                eventManager.notify("communication", message);
 
                 refreshHistory(view);
 
-                JOptionPane.showMessageDialog(view, method + " notification simulated and saved!", "Success", JOptionPane.INFORMATION_MESSAGE);
+                JOptionPane.showMessageDialog(
+                        view,
+                        method + " notification simulated and saved!",
+                        "Success",
+                        JOptionPane.INFORMATION_MESSAGE
+                );
 
                 view.clearFields();
 
             } catch (IllegalArgumentException | IllegalStateException ex) {
-                JOptionPane.showMessageDialog(view, ex.getMessage(), "Notification Error", JOptionPane.ERROR_MESSAGE);
+                JOptionPane.showMessageDialog(
+                        view,
+                        ex.getMessage(),
+                        "Notification Error",
+                        JOptionPane.ERROR_MESSAGE
+                );
             }
         });
 
@@ -99,10 +127,13 @@ public class CommunicationController {
                 NotificationRecord selectedRecord = view.getSelectedNotification();
 
                 if (selectedRecord == null) {
-                    throw new IllegalArgumentException("Please select a notification to delete");
+                    throw new IllegalArgumentException(
+                            "Please select a notification to delete"
+                    );
                 }
 
-                int confirmation = JOptionPane.showConfirmDialog(view,
+                int confirmation = JOptionPane.showConfirmDialog(
+                        view,
                         "Are you sure you want to delete this notification from history?",
                         "Confirm Deletion",
                         JOptionPane.YES_NO_OPTION
@@ -112,10 +143,13 @@ public class CommunicationController {
                     return;
                 }
 
-                boolean deleted = notificationRepository.deleteNotification(selectedRecord);
+                boolean deleted =
+                        notificationRepository.deleteNotification(selectedRecord);
 
                 if (!deleted) {
-                    throw new IllegalStateException("The notification could not be found or deleted");
+                    throw new IllegalStateException(
+                            "The notification could not be found or deleted"
+                    );
                 }
 
                 refreshHistory(view);
