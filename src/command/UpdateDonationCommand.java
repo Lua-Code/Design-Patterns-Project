@@ -1,14 +1,14 @@
 package command;
 
 import model.Donation;
-import repository.DonationRepository;
+import proxy.DonationService;
 
 public class UpdateDonationCommand implements DonationCommand<Boolean> {
 
-    private final DonationRepository repository;
+    private final DonationService repository;
     private final Donation donation;
 
-    public UpdateDonationCommand(DonationRepository repository, Donation donation) {
+    public UpdateDonationCommand(DonationService repository, Donation donation) {
         this.repository = repository;
         this.donation = donation;
     }

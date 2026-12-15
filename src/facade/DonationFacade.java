@@ -13,6 +13,9 @@ import model.Donor;
 import observer.EmailNotificationListener;
 import observer.EventManager;
 import observer.LogNotificationListener;
+import proxy.DonationProtectionProxy;
+import proxy.DonationService;
+import proxy.UserRole;
 import repository.DonationRepository;
 import repository.DonorRepository;
 import strategy.CheckDonation;
@@ -33,6 +36,7 @@ import java.util.ArrayList;
  *   - Observer  : notify the donor and the log
  *   - Template Method : receipt layout (header, body, optional section, footer)
  *   - Decorator : thank-you note and optional tax information around that receipt
+ *   - Proxy     : protection proxy that only lets admins update or delete donations
  *   - Repositories : MongoDB access
  *
  * Clients such as DonationController only talk to this class, so they
@@ -43,13 +47,18 @@ public class DonationFacade {
     private static final String DONATION_EVENT = "donation";
 
     private final DonorRepository donorRepository;
-    private final DonationRepository donationRepository;
+    private final DonationService donationRepository;
 
     public DonationFacade() {
-        this(new DonorRepository(), new DonationRepository());
+        // Proxy Pattern: all donation access goes through the protection proxy.
+        // Change to UserRole.STAFF to see update/delete get blocked.
+        this(
+                new DonorRepository(),
+                new DonationProtectionProxy(new DonationRepository(), UserRole.ADMIN)
+        );
     }
 
-    public DonationFacade(DonorRepository donorRepository, DonationRepository donationRepository) {
+    public DonationFacade(DonorRepository donorRepository, DonationService donationRepository) {
         this.donorRepository = donorRepository;
         this.donationRepository = donationRepository;
     }
