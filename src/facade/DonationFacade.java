@@ -31,7 +31,8 @@ import java.util.ArrayList;
  *   - Strategy  : validate and process the payment method
  *   - Command   : persist the add / update / delete operation
  *   - Observer  : notify the donor and the log
- *   - Decorator : build the receipt (thank-you note, optional tax info)
+ *   - Template Method : receipt layout (header, body, optional section, footer)
+ *   - Decorator : thank-you note and optional tax information around that receipt
  *   - Repositories : MongoDB access
  *
  * Clients such as DonationController only talk to this class, so they

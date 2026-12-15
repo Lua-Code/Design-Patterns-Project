@@ -1,6 +1,9 @@
 package decorator;
 
 import model.Donation;
+import template.DonationReceipt;
+import template.InKindDonationReceipt;
+import template.MonetaryDonationReceipt;
 
 public class BasicReceipt implements Receipt {
 
@@ -10,30 +13,15 @@ public class BasicReceipt implements Receipt {
         this.donation = donation;
     }
 
-
     @Override
     public String generateReceipt() {
 
-        String receipt = "===== DONATION RECEIPT =====\n"
-                + "Donation ID: " + donation.getDonationId() + "\n"
-                + "Donor: " + donation.getDonor().getName() + "\n"
-                + "Donation Type: " + donation.getDonationType() + "\n"
-                + "Donation Method: " + donation.getDonationMethod() + "\n";
+        // Template Method: the receipt layout is fixed; the contribution lines vary
+        DonationReceipt document = donation.getDonationMethod().equalsIgnoreCase("In-Kind")
+                ? new InKindDonationReceipt(donation)
+                : new MonetaryDonationReceipt(donation);
 
-        if (donation.getDonationMethod().equalsIgnoreCase("In-Kind")) {
-
-            receipt += "Item: " + donation.getItemName() + "\n"
-                    + "Quantity: " + donation.getQuantity() + "\n"
-                    + "Estimated Value: " + donation.getAmount() + " EGP\n";
-
-        } else {
-
-            receipt += "Amount: " + donation.getAmount() + " EGP\n";
-        }
-
-        receipt += "==========================\n";
-
-        return receipt;
+        return document.generate();
     }
 
 }

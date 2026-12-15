@@ -2,6 +2,7 @@ package controller;
 
 import model.Volunteer;
 import repository.VolunteerRepository;
+import template.VolunteerCertificate;
 import view.VolunteerView;
 
 import javax.swing.*;
@@ -227,6 +228,28 @@ public class VolunteerController {
                 view.clearHoursField();
 
                 JOptionPane.showMessageDialog(view, "Volunteer hours updated and saved!");
+
+            } catch (RuntimeException ex) {
+                showError(view, ex.getMessage());
+            }
+        });
+
+        view.getCertificateButton().addActionListener(e -> {
+            try {
+                int id = view.getSelectedVolunteerId();
+
+                if (id == -1) {
+                    throw new IllegalArgumentException("Please select a volunteer.");
+                }
+
+                Volunteer volunteer = findVolunteer(id);
+
+                if (volunteer == null) {
+                    throw new IllegalArgumentException("Volunteer not found.");
+                }
+
+                // Template Method: same document skeleton as a donation receipt
+                view.showCertificate(new VolunteerCertificate(volunteer).generate());
 
             } catch (RuntimeException ex) {
                 showError(view, ex.getMessage());
