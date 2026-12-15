@@ -2,11 +2,11 @@ package command;
 
 import model.Donor;
 import model.Donation;
-import repository.DonationRepository;
+import proxy.DonationService;
 
 public class AddDonationCommand implements DonationCommand<Donation> {
 
-    private final DonationRepository repository;
+    private final DonationService repository;
     private final Donor donor;
     private final double amount;
     private final String type;
@@ -21,7 +21,7 @@ public class AddDonationCommand implements DonationCommand<Donation> {
     private final boolean taxInfoSelected;
 
     public AddDonationCommand(
-            DonationRepository repository,
+            DonationService repository,
             Donor donor,
             double amount,
             String type,

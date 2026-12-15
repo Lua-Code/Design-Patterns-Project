@@ -11,6 +11,9 @@ import command.*;
 
 import repository.DonorRepository;
 import repository.DonationRepository;
+import proxy.DonationProtectionProxy;
+import proxy.DonationService;
+import proxy.UserRole;
 
 import javax.swing.*;
 import java.util.ArrayList;
@@ -19,12 +22,17 @@ import java.util.Locale;
 public class DonationController {
 
     private final DonorRepository donorRepository;
-    private final DonationRepository donationRepository;
+    private final DonationService donationRepository;
 
     public DonationController() {
 
         donorRepository = new DonorRepository();
-        donationRepository = new DonationRepository();
+        // Proxy Pattern: all donation access goes through the protection proxy.
+        // Change to UserRole.STAFF to see update/delete get blocked.
+        donationRepository = new DonationProtectionProxy(
+                new DonationRepository(),
+                UserRole.ADMIN
+        );
     }
 
     public Donation addDonation(

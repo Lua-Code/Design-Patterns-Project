@@ -1,13 +1,13 @@
 package command;
 
-import repository.DonationRepository;
+import proxy.DonationService;
 
 public class DeleteDonationCommand implements DonationCommand<Boolean> {
 
-    private final DonationRepository repository;
+    private final DonationService repository;
     private final int donationId;
 
-    public DeleteDonationCommand(DonationRepository repository, int donationId) {
+    public DeleteDonationCommand(DonationService repository, int donationId) {
         this.repository = repository;
         this.donationId = donationId;
     }

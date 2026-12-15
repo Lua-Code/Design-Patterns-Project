@@ -11,6 +11,7 @@ import org.bson.Document;
 import database.MongoDBConnection;
 import model.Donation;
 import model.Donor;
+import proxy.DonationService;
 
 import java.util.ArrayList;
 
@@ -18,7 +19,7 @@ import static com.mongodb.client.model.Filters.eq;
 import static com.mongodb.client.model.Sorts.ascending;
 import static com.mongodb.client.model.Sorts.descending;
 
-public class DonationRepository {
+public class DonationRepository implements DonationService {
 
     private final MongoCollection<Document> donations;
     private final MongoCollection<Document> counters;
