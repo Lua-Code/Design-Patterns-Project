@@ -1,19 +1,10 @@
 package controller;
 
+import facade.DonationFacade;
+import facade.DonationResult;
 import model.Donor;
 import model.Donation;
 import view.DonationView;
-
-import strategy.*;
-import observer.*;
-import decorator.*;
-import command.*;
-
-import repository.DonorRepository;
-import repository.DonationRepository;
-import proxy.DonationProtectionProxy;
-import proxy.DonationService;
-import proxy.UserRole;
 
 import javax.swing.*;
 import java.util.ArrayList;
@@ -21,75 +12,30 @@ import java.util.Locale;
 
 public class DonationController {
 
-    private final DonorRepository donorRepository;
-    private final DonationService donationRepository;
+    // Placeholder id for a donation that has not been saved yet; the repository assigns the real one
+    private static final int NEW_DONATION_ID = 0;
+
+    // Facade Pattern: hides the Strategy, Command, Observer and Decorator subsystems
+    private final DonationFacade donationFacade;
 
     public DonationController() {
-
-        donorRepository = new DonorRepository();
-        // Proxy Pattern: all donation access goes through the protection proxy.
-        // Change to UserRole.STAFF to see update/delete get blocked.
-        donationRepository = new DonationProtectionProxy(
-                new DonationRepository(),
-                UserRole.ADMIN
-        );
+        this(new DonationFacade());
     }
 
-    public Donation addDonation(
-            Donor donor,
-            double amount,
-            String type,
-            String method,
-            String itemName,
-            int quantity,
-            String paymentEmail,
-            String paymentReference,
-            String bankName,
-            String checkNumber,
-            String accountHolder,
-            boolean taxInfoSelected) {
-
-        if (donor == null) {
-            throw new IllegalArgumentException("Donor is required.");
-        }
-
-        if (!Double.isFinite(amount) || amount < 0) {
-            throw new IllegalArgumentException("Invalid donation amount.");
-        }
-
-        if (amount == 0 && !method.equals("In-Kind")) {
-            throw new IllegalArgumentException("Monetary donations must be greater than zero.");
-        }
-
-        DonationCommand<Donation> command = new AddDonationCommand(
-                donationRepository,
-                donor,
-                amount,
-                type,
-                method,
-                itemName,
-                quantity,
-                paymentEmail,
-                paymentReference,
-                bankName,
-                checkNumber,
-                accountHolder,
-                taxInfoSelected
-        );
-
-        return command.execute();
+    public DonationController(DonationFacade donationFacade) {
+        this.donationFacade = donationFacade;
     }
 
     public ArrayList<Donor> getDonors() {
-        return donorRepository.getAllDonors();
+        return donationFacade.getDonors();
     }
 
     public ArrayList<Donation> getDonations() {
-        return donationRepository.getAllDonations();
+        return donationFacade.getDonations();
     }
 
     public double getTotalDonations() {
-        return donationRepository.getTotalDonations();
+        return donationFacade.getTotalDonations();
     }
 
     private void validateAccountHolder(String name) {
@@ -128,7 +74,7 @@ public class DonationController {
         return amount;
     }
 
-    private DonationStrategy createStrategy(DonationView view, String method) {
+    private void validatePaymentDetails(DonationView view, String method) {
 
         switch (method) {
             case "Online":
@@ -139,7 +85,7 @@ public class DonationController {
                     throw new IllegalArgumentException("Enter a valid payment reference.");
                 }
 
-                return new OnlineDonation(view.getPaymentEmail(), view.getPaymentReference());
+                break;
 
             case "Check":
 
@@ -153,11 +99,7 @@ public class DonationController {
 
                 validateAccountHolder(view.getAccountHolder());
 
-                return new CheckDonation(
-                        view.getBankName(),
-                        view.getCheckNumber(),
-                        view.getAccountHolder()
-                );
+                break;
 
             case "In-Kind":
 
@@ -180,7 +122,7 @@ public class DonationController {
                     throw new IllegalArgumentException("Quantity must be greater than zero.");
                 }
 
-                return new InKindDonation(itemName, quantity);
+                break;
 
             default:
 
@@ -207,101 +149,29 @@ public class DonationController {
                     throw new IllegalArgumentException("Please select a registered donor.");
                 }
 
-                Donor donor = donorRepository.findDonorById(selectedDonor.getId());
+                Donor donor = donationFacade.findDonor(selectedDonor.getId());
 
                 if (donor == null) {
                     throw new IllegalArgumentException("Selected donor no longer exists. Please refresh the donor list.");
                 }
 
-                String name = donor.getName();
-                String email = donor.getEmail();
+                Donation draft = createDonationFromView(view, NEW_DONATION_ID, donor);
 
-                String method = view.getDonationMethod();
-                String type = view.getDonationType();
+                // Facade Pattern: payment, saving, notifications and receipt in one call
+                DonationResult result = donationFacade.registerDonation(draft);
 
-                if (method == null || type == null || type.isBlank()) {
-                    throw new IllegalArgumentException("Select a valid donation method and type.");
-                }
-
-                if ((method.equals("Online") || method.equals("Check")) && !type.equalsIgnoreCase("Money")) {
-                    throw new IllegalArgumentException("Monetary donations must use the Money type.");
-                }
-
-                if (method.equals("In-Kind") && type.equalsIgnoreCase("Money")) {
-                    throw new IllegalArgumentException("Select a physical donation type.");
-                }
-
-                double amount = validateAmount(view.getAmount(), method);
-
-                // Strategy Pattern
-                DonationStrategy strategy = createStrategy(view, method);
-
-                DonationProcessor processor = new DonationProcessor(strategy);
-
-                if (!processor.processDonation(amount)) {
-                    throw new IllegalArgumentException("Donation could not be accepted.");
-                }
-
-                String itemName = "";
-                int quantity = 0;
-
-                if (method.equals("In-Kind")) {
-                    itemName = view.getItemName();
-                    quantity = Integer.parseInt(view.getQuantity());
-                }
-
-                // Command Pattern
-                Donation newDonation = addDonation(
-                        donor,
-                        amount,
-                        type,
-                        method,
-                        itemName,
-                        quantity,
-                        view.getPaymentEmail(),
-                        view.getPaymentReference(),
-                        view.getBankName(),
-                        view.getCheckNumber(),
-                        view.getAccountHolder(),
-                        view.isTaxInfoSelected()
-                );
-
-                // Observer Pattern
-                EventManager manager = new EventManager("donation");
-
-                manager.subscribe("donation", new EmailNotificationListener(email));
-                manager.subscribe("donation", new LogNotificationListener("DonationLog"));
-
-                String description = method.equals("In-Kind")
-                        ? name + " donated " + quantity + " x " + itemName + "."
-                        : name + " donated " + amount + " EGP.";
-
-                try {
-                    manager.notify("donation", description);
-
-                } catch (RuntimeException notificationError) {
-                    System.err.println("Donation saved, but notification failed: " + notificationError.getMessage());
-                }
-
-                // Decorator Pattern
-                Receipt receipt = new BasicReceipt(newDonation);
-
-                receipt = new ThankYouDecorator(receipt, name);
-
-                if (view.isTaxInfoSelected()) {
-                    receipt = new TaxInfoDecorator(receipt);
-                }
+                Donation newDonation = result.donation();
 
                 view.addDonationToTable(
                         newDonation.getDonor().getId(),
                         newDonation.getDonationId(),
-                        name,
-                        amount,
-                        type,
-                        method
+                        newDonation.getDonor().getName(),
+                        newDonation.getAmount(),
+                        newDonation.getDonationType(),
+                        newDonation.getDonationMethod()
                 );
 
-                view.showReceipt(receipt.generateReceipt());
+                view.showReceipt(result.receipt());
                 view.clearFields();
 
                 JOptionPane.showMessageDialog(view, "Donation registered and saved successfully!");
@@ -332,7 +202,7 @@ public class DonationController {
 
             try {
 
-                Donation donation = donationRepository.findDonationById(donationId);
+                Donation donation = donationFacade.findDonation(donationId);
 
                 if (donation != null) {
                     view.loadDonation(donation);
@@ -361,7 +231,7 @@ public class DonationController {
                     throw new IllegalArgumentException("Please select a donation first.");
                 }
 
-                Donation original = donationRepository.findDonationById(donationId);
+                Donation original = donationFacade.findDonation(donationId);
 
                 if (original == null) {
                     throw new IllegalArgumentException("Donation could not be found.");
@@ -373,17 +243,7 @@ public class DonationController {
                         original.getDonor()
                 );
 
-                // Command Pattern
-                DonationCommand<Boolean> command = new UpdateDonationCommand(
-                        donationRepository,
-                        updatedDonation
-                );
-
-                boolean updated = command.execute();
-
-                if (!updated) {
-                    throw new IllegalStateException("Could not update donation.");
-                }
+                donationFacade.updateDonation(updatedDonation);
 
                 refreshDonationTable(view);
                 view.clearFields();
@@ -423,23 +283,7 @@ public class DonationController {
                     return;
                 }
 
-                Donation donation = donationRepository.findDonationById(donationId);
-
-                if (donation == null) {
-                    throw new IllegalArgumentException("Donation could not be found.");
-                }
-
-                // Command Pattern
-                DonationCommand<Boolean> command = new DeleteDonationCommand(
-                        donationRepository,
-                        donationId
-                );
-
-                boolean deleted = command.execute();
-
-                if (!deleted) {
-                    throw new IllegalStateException("Could not delete donation.");
-                }
+                donationFacade.deleteDonation(donationId);
 
                 refreshDonationTable(view);
                 view.clearFields();
@@ -559,13 +403,7 @@ public class DonationController {
 
         double amount = validateAmount(view.getAmount(), method);
 
-        DonationStrategy strategy = createStrategy(view, method);
-
-        DonationProcessor processor = new DonationProcessor(strategy);
-
-        if (!processor.processDonation(amount)) {
-            throw new IllegalArgumentException("Donation could not be accepted.");
-        }
+        validatePaymentDetails(view, method);
 
         Donation donation = new Donation(donationId, donor, amount, type, method);
 
@@ -604,4 +442,4 @@ public class DonationController {
 
         return donation;
     }
-}
+}
