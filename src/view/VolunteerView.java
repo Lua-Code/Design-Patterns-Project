@@ -28,6 +28,7 @@ public class VolunteerView extends JPanel {
     private JButton refreshButton;
     private JButton deleteButton;
     private JButton addHoursButton;
+    private JButton certificateButton;
 
     private JTable volunteerTable;
     private DefaultTableModel tableModel;
@@ -135,9 +136,11 @@ public class VolunteerView extends JPanel {
         hoursField.setPreferredSize(new Dimension(100, 28));
 
         addHoursButton = new JButton("Add Hours");
+        certificateButton = new JButton("Certificate");
         deleteButton = new JButton("Delete Volunteer");
 
         styleButton(addHoursButton, 130);
+        styleButton(certificateButton, 140);
         styleButton(deleteButton, 170);
 
         JPanel actionsPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
@@ -145,6 +148,7 @@ public class VolunteerView extends JPanel {
         actionsPanel.add(new JLabel("Hours:"));
         actionsPanel.add(hoursField);
         actionsPanel.add(addHoursButton);
+        actionsPanel.add(certificateButton);
         actionsPanel.add(deleteButton);
 
         JPanel recordsPanel = new JPanel(new BorderLayout(5, 5));
@@ -391,6 +395,25 @@ public class VolunteerView extends JPanel {
 
     public JButton getAddHoursButton() {
         return addHoursButton;
+    }
+
+    public JButton getCertificateButton() {
+        return certificateButton;
+    }
+
+    public void showCertificate(String certificate) {
+
+        JTextArea area = new JTextArea(certificate);
+
+        area.setEditable(false);
+        area.setFont(new Font("Monospaced", Font.PLAIN, 13));
+
+        JOptionPane.showMessageDialog(
+                this,
+                new JScrollPane(area),
+                "Volunteer Certificate",
+                JOptionPane.INFORMATION_MESSAGE
+        );
     }
 
     public JTable getVolunteerTable() {
