@@ -3,6 +3,10 @@ package model;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import state.FailedNotificationState;
+import state.NotificationState;
+import state.PendingNotificationState;
+import state.SentNotificationState;
 
 public class NotificationRecord implements Serializable {
 
@@ -11,7 +15,7 @@ public class NotificationRecord implements Serializable {
     private String method;
     private String recipient;
     private String message;
-    private String status;
+    private NotificationState state;
     private String dateTime;
 
     public NotificationRecord(
@@ -23,7 +27,7 @@ public class NotificationRecord implements Serializable {
         this.method = method;
         this.recipient = recipient;
         this.message = message;
-        this.status = status;
+        this.state = stateFromStatus(status);
 
         DateTimeFormatter formatter =
                 DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -40,7 +44,7 @@ public class NotificationRecord implements Serializable {
         this.method = method;
         this.recipient = recipient;
         this.message = message;
-        this.status = status;
+        this.state = stateFromStatus(status);
         this.dateTime = dateTime;
     }
 
@@ -57,7 +61,18 @@ public class NotificationRecord implements Serializable {
     }
 
     public String getStatus() {
-        return status;
+        return state.getStatus();
+    }
+
+    public void markSent() { state = state.markSent(); }
+
+    public void markFailed() { state = state.markFailed(); }
+
+    private NotificationState stateFromStatus(String status) {
+        if ("Pending".equalsIgnoreCase(status)) return new PendingNotificationState();
+        if ("Failed".equalsIgnoreCase(status)) return new FailedNotificationState();
+        // Older records used "Simulated"; treat those as completed sends.
+        return new SentNotificationState();
     }
 
     public String getDateTime() {
