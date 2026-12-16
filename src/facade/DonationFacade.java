@@ -23,25 +23,10 @@ import strategy.DonationProcessor;
 import strategy.DonationStrategy;
 import strategy.InKindDonation;
 import strategy.OnlineDonation;
+import facade.DonationResult;
 
 import java.util.ArrayList;
 
-/**
- * Facade Pattern
- *
- * Single entry point to the donation subsystem. Registering a donation
- * involves several cooperating parts:
- *   - Strategy  : validate and process the payment method
- *   - Command   : persist the add / update / delete operation
- *   - Observer  : notify the donor and the log
- *   - Template Method : receipt layout (header, body, optional section, footer)
- *   - Decorator : thank-you note and optional tax information around that receipt
- *   - Proxy     : protection proxy that only lets admins update or delete donations
- *   - Repositories : MongoDB access
- *
- * Clients such as DonationController only talk to this class, so they
- * no longer depend on, or need to know the order of, those subsystems.
- */
 public class DonationFacade {
 
     private static final String DONATION_EVENT = "donation";
