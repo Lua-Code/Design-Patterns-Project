@@ -10,6 +10,7 @@ import java.util.ArrayList;
 
 import static com.mongodb.client.model.Filters.and;
 import static com.mongodb.client.model.Filters.eq;
+import static com.mongodb.client.model.Updates.set;
 
 public class NotificationRepository {
 
@@ -54,10 +55,19 @@ public class NotificationRepository {
                         eq("method", record.getMethod()),
                         eq("recipient", record.getRecipient()),
                         eq("message", record.getMessage()),
-                        eq("status", record.getStatus()),
                         eq("dateTime", record.getDateTime())
                 )
         ).getDeletedCount() > 0;
+    }
+
+    public void updateStatus(NotificationRecord record) {
+        notifications.updateOne(
+                and(eq("method", record.getMethod()),
+                    eq("recipient", record.getRecipient()),
+                    eq("message", record.getMessage()),
+                    eq("dateTime", record.getDateTime())),
+                set("status", record.getStatus())
+        );
     }
 
     public long getNotificationCount() {

@@ -86,7 +86,7 @@ public class CommunicationController {
                 }
 
                 NotificationRecord newRecord =
-                        new NotificationRecord(method, recipient, message, "Simulated");
+                        new NotificationRecord(method, recipient, message, "Pending");
 
                 notificationRepository.addNotification(newRecord);
 
@@ -99,7 +99,16 @@ public class CommunicationController {
                         new NotificationAdapter(notification, recipient)
                 );
 
-                eventManager.notify("communication", message);
+                try {
+                    eventManager.notify("communication", message);
+                    newRecord.markSent();
+                } catch (RuntimeException sendError) {
+                    newRecord.markFailed();
+                    notificationRepository.updateStatus(newRecord);
+                    throw sendError;
+                }
+
+                notificationRepository.updateStatus(newRecord);
 
                 refreshHistory(view);
 
