@@ -105,7 +105,9 @@ public class CommunicationController {
                 } catch (RuntimeException sendError) {
                     newRecord.markFailed();
                     notificationRepository.updateStatus(newRecord);
-                    throw sendError;
+                    refreshHistory(view);
+                    throw new IllegalStateException(
+                            "Sending failed: " + sendError.getMessage(), sendError);
                 }
 
                 notificationRepository.updateStatus(newRecord);

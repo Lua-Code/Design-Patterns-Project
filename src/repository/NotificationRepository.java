@@ -65,7 +65,8 @@ public class NotificationRepository {
                 and(eq("method", record.getMethod()),
                     eq("recipient", record.getRecipient()),
                     eq("message", record.getMessage()),
-                    eq("dateTime", record.getDateTime())),
+                    eq("dateTime", record.getDateTime()),
+                    eq("status", "Pending")),
                 set("status", record.getStatus())
         );
     }
